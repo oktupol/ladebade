@@ -4,6 +4,7 @@ const LIST_LIMIT = 100;
 const DEFAULT_WALK = 1000;
 const BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.5h5.5L9.5 22 19 9.5h-6z"/></svg>';
 const WAVE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8c3-3 5-3 8 0s5 3 8 0l4-1v3c-4 3-7 4-11 1-3-3-5-3-9 0zm0 7c3-3 5-3 8 0s5 3 8 0l4-1v3c-4 3-7 4-11 1-3-3-5-3-9 0z"/></svg>';
+const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l7.5 3L13.5 21z"/></svg>';
 const nf = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
 const nf2 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
 
@@ -58,6 +59,21 @@ function routeUrl(s, n) {
   return `https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=${s.lat},${s.lon};${n[2]},${n[3]}`;
 }
 
+/** Android und iOS öffnen ihre Standard-Navigationsapp, alle anderen Geräte Google Maps. */
+function navLink(s) {
+  const pos = `${s.lat},${s.lon}`, ua = navigator.userAgent;
+  let href = `https://www.google.com/maps/dir/?api=1&destination=${pos}&travelmode=driving`;
+  if (/Android/.test(ua)) {
+    // Klammern begrenzen den Namen und dürfen darin nicht vorkommen.
+    href = `geo:${pos}?q=${pos}(${encodeURIComponent(`Ladestation ${s.adr || s.ort}`.replace(/[()]/g, " "))})`;
+  } else if (/iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) {    // iPads geben sich als Mac aus
+    href = `https://maps.apple.com/?daddr=${pos}&dirflg=d`;
+  }
+  const a = el("a", { className: "nav", href, innerHTML: ARROW }, "Navigation");
+  if (href.startsWith("https:")) Object.assign(a, { target: "_blank", rel: "noopener" });
+  return a;
+}
+
 function popup({ s, units, near }) {
   const groups = new Map();
   for (const u of units) {
@@ -67,7 +83,7 @@ function popup({ s, units, near }) {
     groups.set(key, g);
   }
   return el("div", {},
-    el("h2", { textContent: s.adr || s.ort }), el("p", { textContent: `${s.plz} ${s.ort}` }),
+    el("h2", { textContent: s.adr || s.ort }), el("p", { className: "place" }, `${s.plz} ${s.ort}`, navLink(s)),
     el("h3", { textContent: near.length > 1 ? "Badestellen" : "Badestelle" }),
     el("ul", {}, ...near.map((n) => {
       const site = data.sites[n[0]];
@@ -93,7 +109,7 @@ function select(m, { move = true } = {}) {
   for (const v of visible) v.s.marker.getElement()?.classList.toggle("sel", v.s === selected);
   for (const b of $("list").querySelectorAll("button")) b.setAttribute("aria-current", String(b.station === selected));
   const open = () => {
-    L.popup({ maxWidth: 320, offset: [0, -10], autoPanPaddingTopLeft: [10, 60] })
+    L.popup({ maxWidth: Math.min(320, map.getSize().x - 56), offset: [0, -10], autoPanPaddingTopLeft: [10, 60] })
       .setLatLng([m.s.lat, m.s.lon]).setContent(popup(m)).openOn(map);
   };
   if (move) {
