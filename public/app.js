@@ -11,6 +11,8 @@ const PLUGS = {    // Auswahl im Filter -> Bezeichnungen im Register
 const BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.5h5.5L9.5 22 19 9.5h-6z"/></svg>';
 const WAVE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8c3-3 5-3 8 0s5 3 8 0l4-1v3c-4 3-7 4-11 1-3-3-5-3-9 0zm0 7c3-3 5-3 8 0s5 3 8 0l4-1v3c-4 3-7 4-11 1-3-3-5-3-9 0z"/></svg>';
 const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l7.5 3L13.5 21z"/></svg>';
+const IOS = /iPhone|iPad/.test(navigator.userAgent)
+  || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);    // iPads geben sich als Mac aus
 const nf = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
 const nf2 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
 
@@ -79,7 +81,7 @@ function navLink(s) {
   if (/Android/.test(ua)) {
     // Klammern begrenzen den Namen und dürfen darin nicht vorkommen.
     href = `geo:${pos}?q=${pos}(${encodeURIComponent(`Ladestation ${s.adr || s.ort}`.replace(/[()]/g, " "))})`;
-  } else if (/iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) {    // iPads geben sich als Mac aus
+  } else if (IOS) {
     href = `https://maps.apple.com/?daddr=${pos}&dirflg=d`;
   }
   const a = el("a", { className: "nav", href, innerHTML: ARROW }, "Navigation");
@@ -275,6 +277,53 @@ function initControls() {
   map.on("locationerror", () => { $("locate").textContent = "Standort nicht verfügbar"; if (!me) $("sort").value = "walk"; });
 }
 
+const INSTALL_KEY = "ladebade.installGezeigt";
+let installEvent = null, ready = false;
+
+function openInstall() {
+  $("installText").textContent = installEvent
+    ? "Mit der App öffnest du Ladebade direkt vom Startbildschirm. Liste, Suche und Filter funktionieren dann auch ohne Netz."
+    : IOS ? "Tippe im Browser auf „Teilen“ und dann auf „Zum Home-Bildschirm“. Danach funktionieren Liste, Suche und Filter auch ohne Netz."
+      : "Wähle im Menü deines Browsers „App installieren“.";
+  $("installYes").hidden = !installEvent;
+  $("installNo").textContent = installEvent ? "Nicht jetzt" : "Schließen";
+  $("install").showModal();
+}
+
+/** Zeigt den Link im Footer und beim ersten Mal den Dialog, sofern sich die App hier installieren lässt. */
+function offerInstall() {
+  const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (!ready || installed || !(installEvent || IOS)) return;
+  $("installLink").hidden = false;
+  try {
+    if (localStorage.getItem(INSTALL_KEY)) return;
+    localStorage.setItem(INSTALL_KEY, "1");
+  } catch {
+    return;    // ohne Speicher käme der Dialog bei jedem Besuch
+  }
+  openInstall();
+}
+
+// Chrome, Edge und andere melden so, dass die App installierbar ist; Safari kennt das Ereignis nicht.
+addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installEvent = e;
+  offerInstall();
+});
+addEventListener("appinstalled", () => {
+  installEvent = null;
+  $("installLink").hidden = true;
+  $("install").close();
+});
+$("installLink").addEventListener("click", openInstall);
+$("installNo").addEventListener("click", () => $("install").close());
+$("installYes").addEventListener("click", () => {
+  const e = installEvent;
+  installEvent = null;    // jedes Ereignis gilt nur für eine Nachfrage
+  $("install").close();
+  e?.prompt();
+});
+
 async function start() {
   try {
     const res = await fetch("data.json");
@@ -299,5 +348,7 @@ async function start() {
   addEventListener("offline", offline);
   offline();
   navigator.serviceWorker?.register("sw.js").catch(console.error);
+  ready = true;
+  offerInstall();
 }
 start();

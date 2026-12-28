@@ -77,6 +77,7 @@
       Badestellen: <a href="https://geoportal.bafg.de">Bundesanstalt für Gewässerkunde</a> (CC BY 4.0, bearbeitet) und
       <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). Fußwege: OSRM/FOSSGIS.</p>
       <p>Entfernungen sind berechnet, Angaben ohne Gewähr. Nicht alle Stationen sind im Register erfasst.</p>
+      <p><button type="button" id="installLink" class="link" hidden>App installieren</button></p>
     </footer>
   </aside>
   <main>
@@ -91,6 +92,14 @@
       <li><i class="dot bath"></i>Badestelle</li>
     </ul>
   </main>
+  <dialog id="install" aria-labelledby="installTitle" aria-describedby="installText">
+    <h2 id="installTitle">Ladebade als App installieren</h2>
+    <p id="installText"></p>
+    <div class="actions">
+      <button type="button" id="installNo">Nicht jetzt</button>
+      <button type="button" id="installYes" class="primary">Installieren</button>
+    </div>
+  </dialog>
   <script src="vendor/leaflet.js"></script>
   <script src="vendor/leaflet.markercluster.js"></script>
   <script src="app.js"></script>
