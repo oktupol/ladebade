@@ -8,7 +8,7 @@ höchstens 1,5 km Fußweg entfernt ist. Voreingestellt sind 500 m. Statische Web
     python3 -m http.server 8000 --bind 127.0.0.1 --directory public
 
 Danach http://localhost:8000 öffnen. Jeder Push auf `main` veröffentlicht `public/` über GitHub Pages:
-https://oktupol.github.io/ladebade/
+https://ladebade.sebastianwie.land/
 
 ## Daten
 
