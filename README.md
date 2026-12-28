@@ -12,7 +12,8 @@ https://ladebade.sebastianwie.land/
 
 ## Als App installieren
 
-Android und Desktop-Chrome: im Browsermenü „App installieren“. iPhone und iPad: „Teilen“, dann „Zum Home-Bildschirm“.
+Android und Desktop-Chrome: „App installieren“ im Fußbereich der Seite oder im Browsermenü. Beim ersten Besuch
+fragt die App einmal von selbst nach (gemerkt im Local Storage unter `ladebade.installGezeigt`). iPhone und iPad: „Teilen“, dann „Zum Home-Bildschirm“.
 Danach laufen Liste, Filter und Suche auch ohne Netz. Kartenkacheln sind offline nur für
 Ausschnitte da, die schon einmal geöffnet waren (die letzten rund 600 Kacheln).
 
