@@ -110,7 +110,7 @@ function select(m, { move = true } = {}) {
   for (const v of visible) v.s.marker.getElement()?.classList.toggle("sel", v.s === selected);
   for (const b of $("list").querySelectorAll("button")) b.setAttribute("aria-current", String(b.station === selected));
   const open = () => {
-    L.popup({ maxWidth: 320, offset: [0, -10], autoPanPaddingTopLeft: [10, 60] })
+    L.popup({ maxWidth: Math.min(320, map.getSize().x - 56), offset: [0, -10], autoPanPaddingTopLeft: [10, 60] })
       .setLatLng([m.s.lat, m.s.lon]).setContent(popup(m)).openOn(map);
   };
   if (move) {
