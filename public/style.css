@@ -13,7 +13,9 @@ aside { display: flex; flex-direction: column; min-height: 0; height: 100dvh; bo
 header { background: var(--lake); color: #fff; padding: 16px 20px; }
 h1 { margin: 0; font-size: 24px; letter-spacing: -.01em; }
 header p { margin: 2px 0 0; }
-form { display: grid; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+form { padding: 16px 20px 8px; border-bottom: 1px solid var(--line); }
+summary { width: fit-content; margin-top: 4px; padding: 8px 0; font-weight: 600; color: var(--lake); cursor: pointer; }
+.fields { display: grid; gap: 12px; padding: 4px 0 8px; }
 input[type=search], select { width: 100%; padding: 9px 10px; font: inherit; color: inherit; background: #fff; border: 1px solid #9fb2b5; border-radius: 6px; }
 input[type=range] { width: 100%; margin: 4px 0 0; accent-color: var(--lake); }
 .range span { display: flex; justify-content: space-between; }

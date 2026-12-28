@@ -18,27 +18,32 @@
     </header>
     <form id="filters">
       <input type="search" id="q" placeholder="Ort, PLZ, Badestelle oder Anbieter" aria-label="Suche nach Ort, PLZ, Badestelle oder Anbieter" autocomplete="off">
-      <label class="range">
-        <span>Fußweg höchstens <output id="walkOut">1 km</output></span>
-        <input type="range" id="walk" min="50" max="1500" step="50" value="1000">
-      </label>
-      <div class="row">
-        <label>Leistung
-          <select id="kw">
-            <option value="0">alle</option>
-            <option value="22">ab 22 kW</option>
-            <option value="50">ab 50 kW</option>
-            <option value="150">ab 150 kW</option>
-          </select>
-        </label>
-        <label>Badestellen
-          <select id="src">
-            <option value="all">alle</option>
-            <option value="off">nur amtliche</option>
-          </select>
-        </label>
-      </div>
-      <label class="check"><input type="checkbox" id="h24"> Laut Register rund um die Uhr geöffnet</label>
+      <details>
+        <summary>Filter</summary>
+        <div class="fields">
+          <label class="range">
+            <span>Fußweg höchstens <output id="walkOut">1 km</output></span>
+            <input type="range" id="walk" min="50" max="1500" step="50" value="1000">
+          </label>
+          <div class="row">
+            <label>Leistung
+              <select id="kw">
+                <option value="0">alle</option>
+                <option value="22">ab 22 kW</option>
+                <option value="50">ab 50 kW</option>
+                <option value="150">ab 150 kW</option>
+              </select>
+            </label>
+            <label>Badestellen
+              <select id="src">
+                <option value="all">alle</option>
+                <option value="off">nur amtliche</option>
+              </select>
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" id="h24"> Laut Register rund um die Uhr geöffnet</label>
+        </div>
+      </details>
     </form>
     <div class="status">
       <span id="count" role="status">Daten werden geladen …</span>
