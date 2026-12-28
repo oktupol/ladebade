@@ -1,0 +1,209 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const LIST_LIMIT = 100;
+const BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.5h5.5L9.5 22 19 9.5h-6z"/></svg>';
+const WAVE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8c3-3 5-3 8 0s5 3 8 0l4-1v3c-4 3-7 4-11 1-3-3-5-3-9 0zm0 7c3-3 5-3 8 0s5 3 8 0l4-1v3c-4 3-7 4-11 1-3-3-5-3-9 0z"/></svg>';
+const nf = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
+
+/** Baut ein DOM-Element; Texte landen immer als Text, nie als HTML. */
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((c) => c != null));
+  return node;
+}
+const plural = (n, one, many) => `${nf.format(n)} ${n === 1 ? one : many}`;
+const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");
+const pin = (cls, svg, size) => L.divIcon({ className: `pin ${cls}`, html: svg, iconSize: [size, size] });
+
+const map = L.map("map", { zoomControl: false, maxZoom: 19 });
+const GERMANY = [[47.2, 5.8], [55.1, 15.1]];
+map.fitBounds(GERMANY);
+L.control.zoom({ position: "bottomright", zoomInTitle: "Vergrößern", zoomOutTitle: "Verkleinern" }).addTo(map);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende',
+}).addTo(map);
+
+const cluster = L.markerClusterGroup({
+  showCoverageOnHover: false, maxClusterRadius: 45, disableClusteringAtZoom: 15, spiderfyOnMaxZoom: false,
+  iconCreateFunction(c) {
+    const n = c.getChildCount(), size = n < 10 ? 34 : n < 50 ? 42 : 50;
+    return L.divIcon({ className: "cluster", html: String(n), iconSize: [size, size] });
+  },
+}).addTo(map);
+const baths = L.layerGroup().addTo(map);
+const selection = L.layerGroup().addTo(map);
+
+let data, visible = [], selected = null, updating = false;
+
+function filters() {
+  return {
+    words: fold($("q").value).split(/\s+/).filter(Boolean),
+    walk: +$("walk").value, kw: +$("kw").value, off: $("src").value === "off", h24: $("h24").checked,
+  };
+}
+
+/** Passende Ladeeinrichtungen und Badestellen eines Standorts, oder null. */
+function match(s, f) {
+  const units = s.units.filter((u) => u.kw >= f.kw && (!f.h24 || u.h24));
+  if (!units.length) return null;
+  const near = s.near.filter(([i, m]) => m <= f.walk && (!f.off || data.sites[i].off));
+  if (!near.length || !f.words.every((w) => s.text.includes(w))) return null;
+  return { s, units, near };
+}
+
+function routeUrl(s, n) {
+  return `https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=${s.lat},${s.lon};${n[2]},${n[3]}`;
+}
+
+function popup({ s, units, near }) {
+  const groups = new Map();
+  for (const u of units) {
+    const key = [u.op, u.kw, u.plugs.join(), u.cust, u.h24].join("|");
+    const g = groups.get(key) ?? { ...u, n: 0 };
+    g.n += u.n;
+    groups.set(key, g);
+  }
+  return el("div", {},
+    el("h2", { textContent: s.adr || s.ort }), el("p", { textContent: `${s.plz} ${s.ort}` }),
+    el("h3", { textContent: near.length > 1 ? "Badestellen" : "Badestelle" }),
+    el("ul", {}, ...near.map((n) => {
+      const site = data.sites[n[0]];
+      return el("li", {}, el("div", { textContent: `${site.name}, ${n[1]} m` }),
+        el("div", { className: "sub" }, site.off ? "Amtlich überwacht · " : "Aus OpenStreetMap, nicht amtlich · ",
+          el("a", { href: routeUrl(s, n), target: "_blank", rel: "noopener", textContent: "Fußweg ansehen" })));
+    })),
+    el("h3", { textContent: "Laden" }),
+    el("ul", {}, ...[...groups.values()].sort((a, b) => b.kw - a.kw).map((g) => el("li", {},
+      el("div", { textContent: `${g.op}: ${plural(g.n, "Ladepunkt", "Ladepunkte")}, bis ${nf.format(g.kw)} kW` }),
+      el("div", { className: "sub", textContent:
+        [g.plugs.join(", "), g.h24 && "rund um die Uhr", g.cust && "nur für Kunden/Besucher"].filter(Boolean).join(" · ") }),
+    ))));
+}
+
+function select(m, { move = true } = {}) {
+  selected = m.s;
+  selection.clearLayers();
+  for (const n of m.near) {
+    L.polyline([[m.s.lat, m.s.lon], [n[2], n[3]]], { color: "#083f4a", weight: 3, dashArray: "2 8", interactive: false })
+      .addTo(selection);
+  }
+  for (const v of visible) v.s.marker.getElement()?.classList.toggle("sel", v.s === selected);
+  for (const b of $("list").querySelectorAll("button")) b.setAttribute("aria-current", String(b.station === selected));
+  const open = () => {
+    L.popup({ maxWidth: 320, offset: [0, -10], autoPanPaddingTopLeft: [10, 60] })
+      .setLatLng([m.s.lat, m.s.lon]).setContent(popup(m)).openOn(map);
+  };
+  if (move) {
+    window.scrollTo({ top: 0 });    // auf dem Handy liegt die Karte über der Liste
+    map.once("moveend", open);
+    map.setView([m.s.lat, m.s.lon], 16, { animate: false });
+  } else open();
+}
+map.on("popupclose", () => {
+  selection.clearLayers();
+  selected?.marker.getElement()?.classList.remove("sel");
+  selected = null;
+  for (const b of $("list").querySelectorAll("[aria-current=true]")) b.setAttribute("aria-current", "false");
+});
+
+function renderList() {
+  if (updating) return;
+  const bounds = map.getBounds();
+  const inView = visible.filter(({ s }) => bounds.contains([s.lat, s.lon]));
+  const all = inView.length === visible.length;
+  $("count").textContent = `${plural(visible.length, "Standort", "Standorte")}${all ? "" : `, ${nf.format(inView.length)} im Kartenausschnitt`}`;
+  const items = inView.slice(0, LIST_LIMIT).map((m) => {
+    const { s, units, near } = m;
+    const site = data.sites[near[0][0]];
+    const kw = Math.max(...units.map((u) => u.kw));
+    const points = units.reduce((sum, u) => sum + u.n, 0);
+    const b = el("button", { type: "button", station: s, onclick: () => select(m) },
+      el("strong", { textContent: site.name }), el("span", { className: "m", textContent: `${near[0][1]} m` }),
+      el("small", { textContent: `${s.adr}, ${s.plz} ${s.ort}` }),
+      el("small", { textContent: `${plural(points, "Ladepunkt", "Ladepunkte")}, bis ${nf.format(kw)} kW` }));
+    b.setAttribute("aria-current", String(s === selected));
+    return el("li", {}, b);
+  });
+  if (inView.length > LIST_LIMIT) {
+    items.push(el("li", { className: "note", textContent: `Die ${LIST_LIMIT} kürzesten Fußwege werden gezeigt. Zoome in die Karte, um weitere zu sehen.` }));
+  } else if (!inView.length) {
+    items.push(el("li", { className: "note", textContent: visible.length
+      ? "Hier gibt es keine passende Station. Verschiebe die Karte oder zoome heraus."
+      : "Keine Station passt zu diesen Filtern." }));
+  }
+  $("list").replaceChildren(...items);
+}
+
+function renderBaths() {
+  baths.clearLayers();
+  if (map.getZoom() < 12) return;
+  const bounds = map.getBounds().pad(0.2), seen = new Set();
+  for (const { near } of visible) {
+    for (const [i, , lat, lon] of near) {
+      const key = `${i}|${lat}|${lon}`;
+      if (seen.has(key) || !bounds.contains([lat, lon])) continue;
+      seen.add(key);
+      L.marker([lat, lon], { icon: pin("bath", WAVE, 26), keyboard: false, zIndexOffset: -500 })
+        .bindTooltip(el("span", { textContent: data.sites[i].name }))
+        .addTo(baths);
+    }
+  }
+}
+
+function update({ fit = false } = {}) {
+  const f = filters();
+  $("walkOut").textContent = `${f.walk} m`;
+  $("reset").hidden = !(f.words.length || f.walk < 500 || f.kw || f.off || f.h24);
+  updating = true;
+  map.closePopup();
+  visible = data.stations.map((s) => match(s, f)).filter(Boolean).sort((a, b) => a.near[0][1] - b.near[0][1]);
+  for (const m of visible) m.s.match = m;
+  cluster.clearLayers();
+  cluster.addLayers(visible.map((m) => m.s.marker));
+  if (fit && visible.length) {
+    map.fitBounds(f.words.length ? visible.map(({ s }) => [s.lat, s.lon]) : GERMANY, { padding: [40, 40], maxZoom: 15, animate: false });
+  }
+  updating = false;
+  renderList();
+  renderBaths();
+}
+
+function initControls() {
+  let timer;
+  $("filters").addEventListener("submit", (e) => e.preventDefault());
+  $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => update({ fit: true }), 250); });
+  for (const id of ["walk", "kw", "src", "h24"]) $(id).addEventListener("input", () => update());
+  $("reset").addEventListener("click", () => { $("filters").reset(); update({ fit: true }); });
+  map.on("moveend", () => { renderList(); renderBaths(); });
+
+  let me;
+  $("locate").addEventListener("click", () => { $("locate").textContent = "Suche Standort …"; map.locate({ setView: true, maxZoom: 11 }); });
+  map.on("locationfound", (e) => {
+    $("locate").textContent = "Mein Standort";
+    me?.remove();
+    me = L.circleMarker(e.latlng, { radius: 8, color: "#fff", weight: 3, fillColor: "#d43c2f", fillOpacity: 1 }).bindTooltip("Dein Standort").addTo(map);
+  });
+  map.on("locationerror", () => { $("locate").textContent = "Standort nicht verfügbar"; });
+}
+
+async function start() {
+  try {
+    const res = await fetch("data.json");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    data = await res.json();
+  } catch (err) {
+    console.error(err);
+    $("count").textContent = "Die Daten konnten nicht geladen werden. Lade die Seite neu.";
+    return;
+  }
+  $("stand").textContent = data.meta.stand;
+  for (const s of data.stations) {
+    s.text = fold([s.adr, s.plz, s.ort, s.land, ...s.units.map((u) => u.op), ...s.near.map(([i]) => data.sites[i].name)].join(" "));
+    const fast = s.units.some((u) => u.fast);
+    s.marker = L.marker([s.lat, s.lon], { icon: pin(fast ? "dc" : "ac", BOLT, 30), title: s.adr || s.ort, alt: `Ladestation ${s.adr}, ${s.ort}` })
+      .on("click", () => select(s.match, { move: false }));
+  }
+  initControls();
+  update();
+}
+start();

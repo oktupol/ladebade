@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ladebade: Laden am Badesee</title>
+  <meta name="description" content="Ladestationen in Deutschland mit höchstens 500 m Fußweg zur nächsten öffentlichen Badestelle.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='12' fill='%230b5563'/><path d='M13 4 7 13h4l-1 7 7-10h-5z' fill='%23ffc93c'/></svg>">
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="vendor/MarkerCluster.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside>
+    <header>
+      <h1>Ladebade</h1>
+      <p>Ladestationen mit höchstens 500 m Fußweg zur Badestelle</p>
+    </header>
+    <form id="filters">
+      <input type="search" id="q" placeholder="Ort, PLZ, Badestelle oder Anbieter" aria-label="Suche nach Ort, PLZ, Badestelle oder Anbieter" autocomplete="off">
+      <label class="range">
+        <span>Fußweg höchstens <output id="walkOut">500 m</output></span>
+        <input type="range" id="walk" min="50" max="500" step="50" value="500">
+      </label>
+      <div class="row">
+        <label>Leistung
+          <select id="kw">
+            <option value="0">alle</option>
+            <option value="22">ab 22 kW</option>
+            <option value="50">ab 50 kW</option>
+            <option value="150">ab 150 kW</option>
+          </select>
+        </label>
+        <label>Badestellen
+          <select id="src">
+            <option value="all">alle</option>
+            <option value="off">nur amtliche</option>
+          </select>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" id="h24"> Laut Register rund um die Uhr geöffnet</label>
+    </form>
+    <div class="status">
+      <span id="count" role="status">Daten werden geladen …</span>
+      <button type="button" id="reset" hidden>Filter zurücksetzen</button>
+    </div>
+    <ol id="list"></ol>
+    <footer>
+      <p>Ladestationen: <a href="https://www.bundesnetzagentur.de/ladesaeulenkarte">Bundesnetzagentur</a>, Stand <span id="stand">–</span>.
+      Badestellen: <a href="https://geoportal.bafg.de">Bundesanstalt für Gewässerkunde</a> (CC BY 4.0, bearbeitet) und
+      <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). Fußwege: OSRM/FOSSGIS.</p>
+      <p>Entfernungen sind berechnet, Angaben ohne Gewähr. Nicht alle Stationen sind im Register erfasst.</p>
+    </footer>
+  </aside>
+  <main>
+    <div id="map"></div>
+    <button type="button" id="locate">Mein Standort</button>
+    <ul class="legend" aria-label="Legende">
+      <li><i class="dot ac"></i>Normalladen</li>
+      <li><i class="dot dc"></i>Schnellladen</li>
+      <li><i class="dot bath"></i>Badestelle</li>
+    </ul>
+  </main>
+  <script src="vendor/leaflet.js"></script>
+  <script src="vendor/leaflet.markercluster.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
