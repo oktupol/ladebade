@@ -59,7 +59,8 @@ main { position: relative; min-width: 0; isolation: isolate; }
 .pin.sel { outline: 4px solid var(--lake-dark); }
 .cluster { display: grid; place-items: center; border-radius: 50%; background: var(--lake); color: #fff; font-weight: 600; border: 3px solid #ffffffd9; box-shadow: 0 1px 5px #0006; }
 
-.leaflet-popup-content { margin: 14px 16px; font: 14px/1.45 system-ui, sans-serif; color: var(--ink); min-width: 230px; max-height: 320px; overflow-y: auto; }
+.leaflet-popup-content { margin: 14px 16px; font: 14px/1.45 system-ui, sans-serif; color: var(--ink); min-width: 230px; }
+.below .leaflet-popup-tip-container { top: -20px; margin-top: 1px; transform: rotate(180deg); }
 .leaflet-popup-content h2 { margin: 0 16px 0 0; font-size: 16px; }
 .leaflet-popup-content h3 { margin: 12px 0 2px; font-size: 14px; }
 .leaflet-popup-content p { margin: 0; }
@@ -81,8 +82,9 @@ main { position: relative; min-width: 0; isolation: isolate; }
   #list { flex: none; overflow: visible; }
   header { padding: 12px 20px; }
   .legend { bottom: 28px; }
-  main:has(.leaflet-popup) .legend { display: none; }    /* sonst verdeckt sie das Popup */
-  body:not(.map-full) .leaflet-popup-content { max-height: min(320px, 52dvh - 130px); }
+}
+@media (max-width: 760px), (max-height: 500px) {
+  main:has(.leaflet-popup) :is(.legend, .leaflet-control-zoom) { display: none; }    /* sonst verdecken sie das Popup */
 }
 /* Außerhalb der Breitenabfrage, damit der Modus das Drehen ins Querformat übersteht. */
 .map-full { overflow: hidden; }
