@@ -10,6 +10,16 @@ höchstens 1,5 km Fußweg entfernt ist. Voreingestellt ist 1 km. Statische Web-A
 Danach http://localhost:8000 öffnen. Jeder Push auf `main` veröffentlicht `public/` über GitHub Pages:
 https://ladebade.sebastianwie.land/
 
+## Als App installieren
+
+Android und Desktop-Chrome: im Browsermenü „App installieren“. iPhone und iPad: „Teilen“, dann „Zum Home-Bildschirm“.
+Danach laufen Liste, Filter und Suche auch ohne Netz. Kartenkacheln sind offline nur für
+Ausschnitte da, die schon einmal geöffnet waren (die letzten rund 600 Kacheln).
+
+`public/sw.js` speichert alle Dateien aus seiner Liste `FILES`; neue Dateien dort eintragen. Beim Veröffentlichen
+schreibt der Workflow die Commit-ID als Version hinein, und die App lädt beim nächsten Öffnen alles neu.
+Lokal fehlt die Version, dann hat das Netz immer Vorrang.
+
 ## Daten
 
 | Datei in `data/raw/` | Quelle | Lizenz |
@@ -37,6 +47,9 @@ den Ordner löschen, wenn auch die Wege neu berechnet werden sollen.
 
 ## Grenzen
 
+- Die Leistung gilt je Ladeeinrichtung, nicht je Stecker. Beim Filtern nach Wechselstromsteckern zählen
+  deshalb höchstens 43 kW.
+- Ladeeinrichtungen, die laut Register nur Kunden oder Besuchern offenstehen, sind anfangs ausgeblendet.
 - Die amtliche Koordinate kann im Wasser oder an der Messstelle liegen statt am Eingang. Einzelne
   Stationen nahe der gewählten Grenze können deshalb fehlen oder zu viel sein.
 - Das Register enthält nur Stationen, die ihr Betreiber gemeldet hat und deren Anzeige abgeschlossen ist.
