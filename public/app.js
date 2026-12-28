@@ -58,6 +58,21 @@ function routeUrl(s, n) {
   return `https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=${s.lat},${s.lon};${n[2]},${n[3]}`;
 }
 
+/** Navigationsziele: Google Maps überall, dazu die App des Geräts, soweit die Plattform einen Link dafür kennt. */
+function navLinks(s) {
+  const pos = `${s.lat},${s.lon}`, ua = navigator.userAgent;
+  const links = [];
+  if (/Android/.test(ua)) {
+    // geo: öffnet die Standard-App oder die Auswahl. Klammern begrenzen den Namen und dürfen darin nicht vorkommen.
+    const label = encodeURIComponent(`Ladestation ${s.adr || s.ort}`.replace(/[()]/g, " "));
+    links.push(el("a", { href: `geo:${pos}?q=${pos}(${label})`, textContent: "Navigations-App" }));
+  } else if (/iPhone|iPad|Macintosh/.test(ua)) {
+    links.push(el("a", { href: `https://maps.apple.com/?daddr=${pos}&dirflg=d`, target: "_blank", rel: "noopener", textContent: "Apple Karten" }));
+  }
+  links.push(el("a", { href: `https://www.google.com/maps/dir/?api=1&destination=${pos}&travelmode=driving`, target: "_blank", rel: "noopener", textContent: "Google Maps" }));
+  return links;
+}
+
 function popup({ s, units, near }) {
   const groups = new Map();
   for (const u of units) {
@@ -68,6 +83,8 @@ function popup({ s, units, near }) {
   }
   return el("div", {},
     el("h2", { textContent: s.adr || s.ort }), el("p", { textContent: `${s.plz} ${s.ort}` }),
+    el("h3", { textContent: "Zur Ladestation navigieren" }),
+    el("div", { className: "nav" }, ...navLinks(s)),
     el("h3", { textContent: near.length > 1 ? "Badestellen" : "Badestelle" }),
     el("ul", {}, ...near.map((n) => {
       const site = data.sites[n[0]];

@@ -65,6 +65,9 @@ main { position: relative; min-width: 0; isolation: isolate; }
 .leaflet-popup-content li { margin-top: 4px; }
 .leaflet-popup-content .sub { color: var(--muted); font-size: 13px; }
 .leaflet-container a { color: var(--lake); }
+.leaflet-popup-content .nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.leaflet-popup-content .nav a { flex: 1; padding: 9px 12px; border-radius: 6px; background: var(--lake); color: #fff; font-weight: 600; text-align: center; text-decoration: none; white-space: nowrap; }
+.leaflet-popup-content .nav a:hover { background: var(--lake-dark); }
 
 @media (max-width: 760px) {
   html, body { height: auto; }
