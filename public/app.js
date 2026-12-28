@@ -99,28 +99,51 @@ function popup({ s, units, near }) {
     ))));
 }
 
-function select(m, { move = true } = {}) {
-  selected = m.s;
-  selection.clearLayers();
-  for (const n of m.near) {
-    L.polyline([[m.s.lat, m.s.lon], [n[2], n[3]]], { color: "#083f4a", weight: 3, dashArray: "2 8", interactive: false })
-      .addTo(selection);
+/** Zoomt so nah heran, dass Station, Badestellen und Popup gemeinsam in die Karte passen. */
+function frame({ s, near }, popup) {
+  const node = popup.getElement(), w = node.offsetWidth, h = node.offsetHeight;
+  const below = near[0][2] > s.lat;    // liegt die nächste Badestelle nördlich, klappt das Popup nach unten
+  if (below) {
+    node.classList.add("below");
+    popup.options.offset = [0, h + 50];
+    popup.update();
   }
-  for (const v of visible) v.s.marker.getElement()?.classList.toggle("sel", v.s === selected);
+  const topLeft = L.point(10, 60), bottomRight = L.point(10, 24);    // Platz für Knöpfe und Quellenangabe
+  const free = map.getSize().subtract(topLeft).subtract(bottomRight);
+  let zoom = 18, station, box, size;
+  do {
+    zoom--;
+    station = map.project([s.lat, s.lon], zoom);
+    box = L.bounds([[-w / 2, below ? 0 : -h - 30], [w / 2, below ? h + 30 : 0]]);
+    for (const [, , lat, lon] of [[0, 0, s.lat, s.lon], ...near]) {
+      const p = map.project([lat, lon], zoom).subtract(station);
+      box.extend(p.subtract([20, 20])).extend(p.add([20, 20]));
+    }
+    size = box.getSize();
+  } while (zoom > 12 && (size.x > free.x || size.y > free.y));
+  const center = station.add(box.getCenter()).add(bottomRight.subtract(topLeft).divideBy(2));
+  map.setView(map.unproject(center, zoom), zoom);
+}
+
+function select(m) {
+  map.closePopup();    // räumt eine vorherige Auswahl ab
+  selected = m.s;
+  const pos = [m.s.lat, m.s.lon];
+  for (const n of m.near) {
+    L.polyline([pos, [n[2], n[3]]], { color: "#083f4a", weight: 3, dashArray: "2 8", interactive: false }).addTo(selection);
+  }
+  // Eigener Pin, weil die Station je nach Zoomstufe in einem Cluster steckt.
+  L.marker(pos, { icon: pin(`${m.s.cls} sel`, BOLT, 30), interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(selection);
   for (const b of $("list").querySelectorAll("button")) b.setAttribute("aria-current", String(b.station === selected));
-  const open = () => {
-    L.popup({ maxWidth: Math.min(320, map.getSize().x - 56), offset: [0, -10], autoPanPaddingTopLeft: [10, 60] })
-      .setLatLng([m.s.lat, m.s.lon]).setContent(popup(m)).openOn(map);
-  };
-  if (move) {
-    window.scrollTo({ top: 0 });    // auf dem Handy liegt die Karte über der Liste
-    map.once("moveend", open);
-    map.setView([m.s.lat, m.s.lon], 16, { animate: false });
-  } else open();
+  window.scrollTo({ top: 0 });    // auf dem Handy liegt die Karte über der Liste
+  const { x, y } = map.getSize();
+  const maxHeight = Math.min(320, Math.max(120, y - 255));    // auf kleinen Karten bleibt Platz für den Weg zur Badestelle
+  const p = L.popup({ maxWidth: Math.min(320, x - 56), maxHeight, offset: [0, -10], autoPan: false })
+    .setLatLng(pos).setContent(popup(m)).openOn(map);
+  frame(m, p);
 }
 map.on("popupclose", () => {
   selection.clearLayers();
-  selected?.marker.getElement()?.classList.remove("sel");
   selected = null;
   for (const b of $("list").querySelectorAll("[aria-current=true]")) b.setAttribute("aria-current", "false");
 });
@@ -232,9 +255,9 @@ async function start() {
   $("stand").textContent = data.meta.stand;
   for (const s of data.stations) {
     s.text = fold([s.adr, s.plz, s.ort, s.land, ...s.units.map((u) => u.op), ...s.near.map(([i]) => data.sites[i].name)].join(" "));
-    const fast = s.units.some((u) => u.fast);
-    s.marker = L.marker([s.lat, s.lon], { icon: pin(fast ? "dc" : "ac", BOLT, 30), title: s.adr || s.ort, alt: `Ladestation ${s.adr}, ${s.ort}` })
-      .on("click", () => select(s.match, { move: false }));
+    s.cls = s.units.some((u) => u.fast) ? "dc" : "ac";
+    s.marker = L.marker([s.lat, s.lon], { icon: pin(s.cls, BOLT, 30), title: s.adr || s.ort, alt: `Ladestation ${s.adr}, ${s.ort}` })
+      .on("click", () => select(s.match));
   }
   initControls();
   update();
