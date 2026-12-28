@@ -1,7 +1,7 @@
 # Ladebade
 
 Deutschlandkarte aller registrierten Ladestationen, von denen aus eine öffentliche Badestelle
-höchstens 1,5 km Fußweg entfernt ist. Voreingestellt sind 500 m. Statische Web-App ohne Build-Schritt und ohne API-Schlüssel.
+höchstens 1,5 km Fußweg entfernt ist. Voreingestellt ist 1 km. Statische Web-App ohne Build-Schritt und ohne API-Schlüssel.
 
 ## Starten
 
