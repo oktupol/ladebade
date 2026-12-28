@@ -9,7 +9,7 @@ body { display: grid; grid-template-columns: 380px 1fr; font: 15px/1.45 system-u
 a { color: var(--lake); }
 :focus-visible { outline: 3px solid var(--bath); outline-offset: 2px; }
 
-aside { display: flex; flex-direction: column; min-height: 0; height: 100dvh; border-right: 1px solid var(--line); }
+aside { display: flex; flex-direction: column; min-height: 0; height: 100dvh; overflow-y: auto; border-right: 1px solid var(--line); }
 header { background: var(--lake); color: #fff; padding: 16px 20px; }
 h1 { margin: 0; font-size: 24px; letter-spacing: -.01em; }
 header p { margin: 2px 0 0; }
@@ -26,7 +26,11 @@ input[type=range] { width: 100%; margin: 4px 0 0; accent-color: var(--lake); }
 .status { display: flex; justify-content: space-between; gap: 12px; padding: 10px 20px; background: var(--tint); font-size: 14px; }
 .status button { border: 0; background: none; padding: 0; font: inherit; color: var(--lake); text-decoration: underline; cursor: pointer; white-space: nowrap; }
 
-#list { flex: 1; overflow-y: auto; margin: 0; padding: 0; list-style: none; min-height: 0; }
+.sort { align-items: center; padding-top: 0; }
+.sort select { flex: 1; min-width: 0; padding: 6px 8px; }
+#offline { margin: 0; background: #fff3cf; }
+
+#list { flex: 1 0 200px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
 #list li { border-bottom: 1px solid var(--line); }
 #list button { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; width: 100%; padding: 12px 20px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 #list button:hover { background: var(--tint); }

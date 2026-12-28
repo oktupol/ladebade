@@ -6,6 +6,9 @@
   <title>Ladebade: Laden am Badesee</title>
   <meta name="description" content="Karte der Ladestationen in Deutschland, die nah an einer öffentlichen Badestelle liegen.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='12' fill='%230b5563'/><path d='M13 4 7 13h4l-1 7 7-10h-5z' fill='%23ffc93c'/></svg>">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#0b5563">
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/MarkerCluster.css">
   <link rel="stylesheet" href="style.css">
@@ -41,6 +44,17 @@
               </select>
             </label>
           </div>
+          <label>Stecker
+            <select id="plug">
+              <option value="">alle</option>
+              <option value="ccs">CCS</option>
+              <option value="chademo">CHAdeMO</option>
+              <option value="cable">Typ 2 mit festem Kabel</option>
+              <option value="type2">Typ 2 (Kabel oder Steckdose)</option>
+              <option value="schuko">Schuko</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" id="cust"> Auch Stationen nur für Kunden/Besucher</label>
           <label class="check"><input type="checkbox" id="h24"> Laut Register rund um die Uhr geöffnet</label>
         </div>
       </details>
@@ -49,6 +63,14 @@
       <span id="count" role="status">Daten werden geladen …</span>
       <button type="button" id="reset" hidden>Filter zurücksetzen</button>
     </div>
+    <div class="status sort">
+      <label for="sort">Sortieren</label>
+      <select id="sort">
+        <option value="walk">kürzester Fußweg zur Badestelle</option>
+        <option value="me">nächste zu meinem Standort</option>
+      </select>
+    </div>
+    <p id="offline" class="status" role="status" hidden>Keine Verbindung: Die Karte zeigt nur Ausschnitte, die du schon einmal geöffnet hast.</p>
     <ol id="list"></ol>
     <footer>
       <p>Ladestationen: <a href="https://www.bundesnetzagentur.de/ladesaeulenkarte">Bundesnetzagentur</a>, Stand <span id="stand">–</span>.

@@ -2,6 +2,12 @@
 const $ = (id) => document.getElementById(id);
 const LIST_LIMIT = 100;
 const DEFAULT_WALK = 1000;
+const MAX_AC = 43;    // mehr kW gibt ein Wechselstromstecker nicht her
+const CABLE = "AC Typ 2 Fahrzeugkupplung";
+const PLUGS = {    // Auswahl im Filter -> Bezeichnungen im Register
+  ccs: ["DC Fahrzeugkupplung Typ Combo 2 (CCS)"], chademo: ["DC CHAdeMO"],
+  cable: [CABLE], type2: [CABLE, "AC Typ 2 Steckdose"], schuko: ["AC Schuko"],
+};
 const BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.5h5.5L9.5 22 19 9.5h-6z"/></svg>';
 const WAVE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8c3-3 5-3 8 0s5 3 8 0l4-1v3c-4 3-7 4-11 1-3-3-5-3-9 0zm0 7c3-3 5-3 8 0s5 3 8 0l4-1v3c-4 3-7 4-11 1-3-3-5-3-9 0z"/></svg>';
 const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l7.5 3L13.5 21z"/></svg>';
@@ -24,6 +30,7 @@ const GERMANY = [[47.2, 5.8], [55.1, 15.1]];
 map.fitBounds(GERMANY);
 L.control.zoom({ position: "bottomright", zoomInTitle: "Vergrößern", zoomOutTitle: "Verkleinern" }).addTo(map);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  crossOrigin: true,    // sonst kann der Service Worker die Kacheln nicht sparsam speichern
   maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende',
 }).addTo(map);
 
@@ -37,18 +44,24 @@ const cluster = L.markerClusterGroup({
 const baths = L.layerGroup().addTo(map);
 const selection = L.layerGroup().addTo(map);
 
-let data, visible = [], selected = null, updating = false;
+let data, visible = [], selected = null, updating = false, me = null;
 
 function filters() {
   return {
     words: fold($("q").value).split(/\s+/).filter(Boolean),
     walk: +$("walk").value, kw: +$("kw").value, off: $("src").value === "off", h24: $("h24").checked,
+    plug: $("plug").value, cust: $("cust").checked,
   };
+}
+
+/** Das Register nennt je Säule nur die höchste Leistung; bei Kombisäulen gilt sie nicht für den Wechselstromstecker. */
+function plugFits(u, f) {
+  return PLUGS[f.plug].some((p) => u.plugs.includes(p) && (p.startsWith("DC") || f.kw <= MAX_AC));
 }
 
 /** Passende Ladeeinrichtungen und Badestellen eines Standorts, oder null. */
 function match(s, f) {
-  const units = s.units.filter((u) => u.kw >= f.kw && (!f.h24 || u.h24));
+  const units = s.units.filter((u) => u.kw >= f.kw && (!f.h24 || u.h24) && (f.cust || !u.cust) && (!f.plug || plugFits(u, f)));
   if (!units.length) return null;
   const near = s.near.filter(([i, m]) => m <= f.walk && (!f.off || data.sites[i].off));
   if (!near.length || !f.words.every((w) => s.text.includes(w))) return null;
@@ -148,6 +161,13 @@ map.on("popupclose", () => {
   for (const b of $("list").querySelectorAll("[aria-current=true]")) b.setAttribute("aria-current", "false");
 });
 
+const byDistance = () => $("sort").value === "me" && me;
+const farAway = (m) => `${m < 10000 ? nf.format(m / 1000) : nf.format(Math.round(m / 1000))} km Luftlinie von dir`;
+
+function sortVisible() {
+  visible.sort(byDistance() ? (a, b) => a.s.dist - b.s.dist : (a, b) => a.near[0][1] - b.near[0][1]);
+}
+
 function renderList() {
   if (updating) return;
   const bounds = map.getBounds();
@@ -162,16 +182,17 @@ function renderList() {
     const b = el("button", { type: "button", station: s, onclick: () => select(m) },
       el("strong", { textContent: site.name }), el("span", { className: "m", textContent: metres(near[0][1]) }),
       el("small", { textContent: `${s.adr}, ${s.plz} ${s.ort}` }),
-      el("small", { textContent: `${plural(points, "Ladepunkt", "Ladepunkte")}, bis ${nf.format(kw)} kW` }));
+      el("small", { textContent: `${plural(points, "Ladepunkt", "Ladepunkte")}, bis ${nf.format(kw)} kW` }),
+      me && el("small", { textContent: farAway(s.dist) }));
     b.setAttribute("aria-current", String(s === selected));
     return el("li", {}, b);
   });
   if (inView.length > LIST_LIMIT) {
-    items.push(el("li", { className: "note", textContent: `Die ${LIST_LIMIT} kürzesten Fußwege werden gezeigt. Zoome in die Karte, um weitere zu sehen.` }));
+    items.push(el("li", { className: "note", textContent: `Die ${LIST_LIMIT} ${byDistance() ? "nächsten Stationen" : "kürzesten Fußwege"} werden gezeigt. Zoome in die Karte, um weitere zu sehen.` }));
   } else if (!inView.length) {
     items.push(el("li", { className: "note", textContent: visible.length
       ? "Hier gibt es keine passende Station. Verschiebe die Karte oder zoome heraus."
-      : "Keine Station passt zu diesen Filtern." }));
+      : `Keine Station passt zu diesen Filtern.${$("cust").checked ? "" : " Stationen nur für Kunden oder Besucher sind ausgeblendet."}` }));
   }
   $("list").replaceChildren(...items);
 }
@@ -195,10 +216,11 @@ function renderBaths() {
 function update({ fit = false } = {}) {
   const f = filters();
   $("walkOut").textContent = metres(f.walk);
-  $("reset").hidden = !(f.words.length || f.walk !== DEFAULT_WALK || f.kw || f.off || f.h24);
+  $("reset").hidden = !(f.words.length || f.walk !== DEFAULT_WALK || f.kw || f.off || f.h24 || f.plug || f.cust);
   updating = true;
   map.closePopup();
-  visible = data.stations.map((s) => match(s, f)).filter(Boolean).sort((a, b) => a.near[0][1] - b.near[0][1]);
+  visible = data.stations.map((s) => match(s, f)).filter(Boolean);
+  sortVisible();
   for (const m of visible) m.s.match = m;
   cluster.clearLayers();
   cluster.addLayers(visible.map((m) => m.s.marker));
@@ -225,21 +247,32 @@ function initControls() {
   let timer;
   $("filters").addEventListener("submit", (e) => e.preventDefault());
   $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => update({ fit: true }), 250); });
-  for (const id of ["walk", "kw", "src", "h24"]) $(id).addEventListener("input", () => update());
+  for (const id of ["walk", "kw", "plug", "src", "h24", "cust"]) $(id).addEventListener("input", () => update());
   $("reset").addEventListener("click", () => { $("filters").reset(); update({ fit: true }); });
   map.on("moveend", () => { renderList(); renderBaths(); });
 
   $("full").addEventListener("click", () => setFull(!document.body.classList.contains("map-full")));
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) setFull(false); });
 
-  let me;
-  $("locate").addEventListener("click", () => { $("locate").textContent = "Suche Standort …"; map.locate({ setView: true, maxZoom: 11 }); });
+  const locate = () => { $("locate").textContent = "Suche Standort …"; map.locate(); };
+  $("locate").addEventListener("click", locate);
+  $("sort").addEventListener("change", () => {
+    if ($("sort").value === "me" && !me) return locate();
+    sortVisible();
+    renderList();
+  });
   map.on("locationfound", (e) => {
     $("locate").textContent = "Mein Standort";
     me?.remove();
     me = L.circleMarker(e.latlng, { radius: 8, color: "#fff", weight: 3, fillColor: "#d43c2f", fillOpacity: 1 }).bindTooltip("Dein Standort").addTo(map);
+    for (const s of data.stations) s.dist = map.distance(e.latlng, [s.lat, s.lon]);
+    $("sort").value = "me";
+    sortVisible();
+    renderList();
+    // Mindestens die drei nächsten Stationen zeigen, auch wenn sie weiter weg liegen.
+    map.fitBounds([e.latlng, ...visible.slice(0, 3).map(({ s }) => [s.lat, s.lon])], { padding: [40, 40], maxZoom: 11 });
   });
-  map.on("locationerror", () => { $("locate").textContent = "Standort nicht verfügbar"; });
+  map.on("locationerror", () => { $("locate").textContent = "Standort nicht verfügbar"; if (!me) $("sort").value = "walk"; });
 }
 
 async function start() {
@@ -261,5 +294,10 @@ async function start() {
   }
   initControls();
   update();
+  const offline = () => { $("offline").hidden = navigator.onLine; };
+  addEventListener("online", offline);
+  addEventListener("offline", offline);
+  offline();
+  navigator.serviceWorker?.register("sw.js").catch(console.error);
 }
 start();
