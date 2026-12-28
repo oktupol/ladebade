@@ -171,6 +171,17 @@ function update({ fit = false } = {}) {
   renderBaths();
 }
 
+/** Karte über die ganze Seite legen; wo der Browser es kann (nicht auf dem iPhone), auch ohne Browserleisten. */
+function setFull(on) {
+  const main = document.querySelector("main");
+  document.body.classList.toggle("map-full", on);
+  document.querySelector("aside").inert = on;
+  $("full").setAttribute("aria-label", on ? "Vollbild verlassen" : "Karte im Vollbild anzeigen");
+  if (on) main.requestFullscreen?.().catch(() => {});
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  map.invalidateSize(false);
+}
+
 function initControls() {
   let timer;
   $("filters").addEventListener("submit", (e) => e.preventDefault());
@@ -178,6 +189,9 @@ function initControls() {
   for (const id of ["walk", "kw", "src", "h24"]) $(id).addEventListener("input", () => update());
   $("reset").addEventListener("click", () => { $("filters").reset(); update({ fit: true }); });
   map.on("moveend", () => { renderList(); renderBaths(); });
+
+  $("full").addEventListener("click", () => setFull(!document.body.classList.contains("map-full")));
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) setFull(false); });
 
   let me;
   $("locate").addEventListener("click", () => { $("locate").textContent = "Suche Standort …"; map.locate({ setView: true, maxZoom: 11 }); });
