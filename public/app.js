@@ -1,9 +1,11 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const LIST_LIMIT = 100;
+const DEFAULT_WALK = 500;
 const BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.5h5.5L9.5 22 19 9.5h-6z"/></svg>';
 const WAVE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8c3-3 5-3 8 0s5 3 8 0l4-1v3c-4 3-7 4-11 1-3-3-5-3-9 0zm0 7c3-3 5-3 8 0s5 3 8 0l4-1v3c-4 3-7 4-11 1-3-3-5-3-9 0z"/></svg>';
 const nf = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
+const nf2 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
 
 /** Baut ein DOM-Element; Texte landen immer als Text, nie als HTML. */
 function el(tag, props = {}, ...children) {
@@ -12,6 +14,7 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 const plural = (n, one, many) => `${nf.format(n)} ${n === 1 ? one : many}`;
+const metres = (m) => (m < 1000 ? `${m} m` : `${nf2.format(m / 1000)} km`);
 const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");
 const pin = (cls, svg, size) => L.divIcon({ className: `pin ${cls}`, html: svg, iconSize: [size, size] });
 
@@ -68,7 +71,7 @@ function popup({ s, units, near }) {
     el("h3", { textContent: near.length > 1 ? "Badestellen" : "Badestelle" }),
     el("ul", {}, ...near.map((n) => {
       const site = data.sites[n[0]];
-      return el("li", {}, el("div", { textContent: `${site.name}, ${n[1]} m` }),
+      return el("li", {}, el("div", { textContent: `${site.name}, ${metres(n[1])}` }),
         el("div", { className: "sub" }, site.off ? "Amtlich überwacht · " : "Aus OpenStreetMap, nicht amtlich · ",
           el("a", { href: routeUrl(s, n), target: "_blank", rel: "noopener", textContent: "Fußweg ansehen" })));
     })),
@@ -118,7 +121,7 @@ function renderList() {
     const kw = Math.max(...units.map((u) => u.kw));
     const points = units.reduce((sum, u) => sum + u.n, 0);
     const b = el("button", { type: "button", station: s, onclick: () => select(m) },
-      el("strong", { textContent: site.name }), el("span", { className: "m", textContent: `${near[0][1]} m` }),
+      el("strong", { textContent: site.name }), el("span", { className: "m", textContent: metres(near[0][1]) }),
       el("small", { textContent: `${s.adr}, ${s.plz} ${s.ort}` }),
       el("small", { textContent: `${plural(points, "Ladepunkt", "Ladepunkte")}, bis ${nf.format(kw)} kW` }));
     b.setAttribute("aria-current", String(s === selected));
@@ -152,8 +155,8 @@ function renderBaths() {
 
 function update({ fit = false } = {}) {
   const f = filters();
-  $("walkOut").textContent = `${f.walk} m`;
-  $("reset").hidden = !(f.words.length || f.walk < 500 || f.kw || f.off || f.h24);
+  $("walkOut").textContent = metres(f.walk);
+  $("reset").hidden = !(f.words.length || f.walk !== DEFAULT_WALK || f.kw || f.off || f.h24);
   updating = true;
   map.closePopup();
   visible = data.stations.map((s) => match(s, f)).filter(Boolean).sort((a, b) => a.near[0][1] - b.near[0][1]);

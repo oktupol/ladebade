@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Erzeugt public/data.json: Ladestationen mit höchstens 500 m Fußweg zu einer Badestelle.
+"""Erzeugt public/data.json: Ladestationen mit höchstens 1,5 km Fußweg zu einer Badestelle.
 
 Nutzung:  python3 scripts/build_data.py
 Rohdaten liegen in data/raw/ (siehe README), Routing-Antworten werden in data/cache/ abgelegt.
@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW, CACHE = ROOT / "data/raw", ROOT / "data/cache"
-MAX_WALK = 500         # Meter Fußweg
+MAX_WALK = 1500         # Meter Fußweg
 MERGE_RADIUS = 150      # OSM-Badeplatz so nah an amtlicher Stelle = dieselbe Badestelle
 OSRM = "https://routing.openstreetmap.de/routed-foot/table/v1/foot/"
 MAX_COORDS = 100         # Koordinaten je Routing-Anfrage
@@ -48,6 +48,7 @@ def nice_name(s):
     """Amtliche Namen sind durchgehend groß geschrieben."""
     parts = [" ".join(p.split()) for p in re.split("[;,]", s) if p.strip()]
     s = ", ".join(dict.fromkeys(parts))     # doppelte Namensteile entfernen
+    s = re.sub(r"^(OST|NORD)S(?=,)", r"\1SEE", s)
     s = re.sub(r"^(Ost|Nord)s(?=,)", r"\1see", s)
     if any(c.islower() for c in s if c != "ß"):
         return s

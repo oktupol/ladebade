@@ -1,7 +1,7 @@
 # Ladebade
 
 Deutschlandkarte aller registrierten Ladestationen, von denen aus eine öffentliche Badestelle
-höchstens 500 m Fußweg entfernt ist. Statische Web-App ohne Build-Schritt und ohne API-Schlüssel.
+höchstens 1,5 km Fußweg entfernt ist. Voreingestellt sind 500 m. Statische Web-App ohne Build-Schritt und ohne API-Schlüssel.
 
 ## Starten
 
@@ -38,6 +38,6 @@ den Ordner löschen, wenn auch die Wege neu berechnet werden sollen.
 ## Grenzen
 
 - Die amtliche Koordinate kann im Wasser oder an der Messstelle liegen statt am Eingang. Einzelne
-  Stationen nahe der 500-m-Grenze können deshalb fehlen oder zu viel sein.
+  Stationen nahe der gewählten Grenze können deshalb fehlen oder zu viel sein.
 - Das Register enthält nur Stationen, die ihr Betreiber gemeldet hat und deren Anzeige abgeschlossen ist.
 - Ob eine Badestelle gerade geöffnet oder gesperrt ist, zeigt die App nicht.

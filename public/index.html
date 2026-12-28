@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ladebade: Laden am Badesee</title>
-  <meta name="description" content="Ladestationen in Deutschland mit höchstens 500 m Fußweg zur nächsten öffentlichen Badestelle.">
+  <meta name="description" content="Karte der Ladestationen in Deutschland, die nah an einer öffentlichen Badestelle liegen.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='12' fill='%230b5563'/><path d='M13 4 7 13h4l-1 7 7-10h-5z' fill='%23ffc93c'/></svg>">
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/MarkerCluster.css">
@@ -14,13 +14,13 @@
   <aside>
     <header>
       <h1>Ladebade</h1>
-      <p>Ladestationen mit höchstens 500 m Fußweg zur Badestelle</p>
+      <p>Ladestationen in Fußnähe zur Badestelle</p>
     </header>
     <form id="filters">
       <input type="search" id="q" placeholder="Ort, PLZ, Badestelle oder Anbieter" aria-label="Suche nach Ort, PLZ, Badestelle oder Anbieter" autocomplete="off">
       <label class="range">
         <span>Fußweg höchstens <output id="walkOut">500 m</output></span>
-        <input type="range" id="walk" min="50" max="500" step="50" value="500">
+        <input type="range" id="walk" min="50" max="1500" step="50" value="500">
       </label>
       <div class="row">
         <label>Leistung
