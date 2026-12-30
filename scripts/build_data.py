@@ -21,7 +21,13 @@ RAW, CACHE = ROOT / "data/raw", ROOT / "data/cache"
 MAX_WALK = 1500         # Meter Fußweg
 MERGE_RADIUS = 150      # OSM-Badeplatz so nah an amtlicher Stelle = dieselbe Badestelle
 OSRM = "https://routing.openstreetmap.de/routed-foot/table/v1/foot/"
+# Gewässerart: (höchster Abstand, Aufschlag) in Metern. Ein Badeplatz ohne Namen heißt nach dem Gewässer
+# mit dem kleinsten Abstand plus Aufschlag; so gewinnt der See gegen den Bach, der in ihn mündet.
+WATER_KINDS = {"still": (300, 0), "river": (150, 50), "canal": (150, 75), "stream": (50, 200)}
 MAX_COORDS = 100         # Koordinaten je Routing-Anfrage
+# Stämme beugbarer Eigenschaftswörter; Ortsableitungen wie „Plauer See“ bleiben unverändert.
+ADJECTIVES = ("Groß|Klein|Lang|Breit|Schmal|Tief|Flach|Krumm|Weiß|Schwarz|Blau|Grün|Rot|Klar|Heilig|Neu|Alt|"
+              "Ober|Unter|Mittler|Kalt|Vorder|Hinter|Wild")
 LAENDER = {
     "BW": "Baden-Württemberg", "BY": "Bayern", "BE": "Berlin", "BB": "Brandenburg", "HB": "Bremen",
     "HH": "Hamburg", "HE": "Hessen", "MV": "Mecklenburg-Vorpommern", "NI": "Niedersachsen",
@@ -78,6 +84,66 @@ class Grid:
                     d = dist(p, pos)
                     if d <= radius:
                         yield d, value
+
+
+def shore_distance(p, lines, area):
+    """Abstand in Metern zum Ufer oder Flusslauf; 0, wenn der Punkt in der Wasserfläche liegt."""
+    kx, ky = 111195 * math.cos(math.radians(p[0])), 111195
+    best, inside = math.inf, False
+    for line in lines:
+        pts = [((lon - p[1]) * kx, (lat - p[0]) * ky) for lat, lon in line]
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            dx, dy = bx - ax, by - ay
+            t = max(0, min(1, -(ax * dx + ay * dy) / ((dx * dx + dy * dy) or 1)))
+            best = min(best, math.hypot(ax + t * dx, ay + t * dy))
+            if area and (ay > 0) != (by > 0) and ax - ay * dx / dy > 0:
+                inside = not inside
+    return 0 if inside else best
+
+
+def load_waters():
+    """Benannte Gewässer als (Art, Name, Linien, ist Fläche, Umriss)."""
+    waters = []
+    for e in json.loads((RAW / "osm_gewaesser.json").read_text())["elements"]:
+        tags = e["tags"]
+        parts = [e] if e["type"] == "way" else [m for m in e["members"] if m["type"] == "way"]
+        lines = [[(g["lat"], g["lon"]) for g in m["geometry"] if g] for m in parts if m.get("geometry")]
+        coast, area = (tags.get("natural") in kinds for kinds in (("coastline",), ("water", "bay")))
+        waters.append(("still" if coast or area else tags["waterway"], None if coast else tags["name"],
+                       lines, area, e["bounds"]))
+    return waters
+
+
+def water_phrase(name):
+    """„Großer See“ -> „am Großen See“. Ist das Geschlecht unklar, steht der Name in Klammern."""
+    name = re.split(r" / |\s*\(", name)[0].strip() or name
+    dative = re.sub(rf"\b({ADJECTIVES})er? (?=[A-ZÄÖÜ])", r"\1en ", name)
+    feminine = ("Müritz|Ostsee|Nordsee|Schlei|Donau|Havel|Spree|Dahme|Weser|Elbe|Oder|Saale|Lahn|Eder|Peene|"
+                "Isar|Iller|Ilm|Amper|Naab|Jagst|Sieg|Wertach|Wutach|Mosel|Ruhr|Werra|Fulda|Stever|Fuhse|Abens|"
+                "Mulde|Elster|Ache?|Förde|Bucht|Lanke|Kiesgrube|Wasserstraße|Elde|Rottach|Wieslauter|Thulba|Pleichach")
+    masculine = "Main|Rhein|Neckar|Inn|Lech|Regen|Kocher|Bodden|Luzin"
+    if re.search(rf"(^|[ -])({feminine})$|(förde|bucht|grube|straße)$|^Kiesgrube ", name):
+        return "an der " + dative
+    if re.search(rf"(^|[ -])({masculine})$|([Ss]ee|[Ww]eiher|[Tt]eich|[Kk]anal|[Bb]ach|[Gg]raben|[Aa]rm)$", name):
+        return "am " + dative
+    if re.search(r"([Hh]aff|[Mm]eer|[Ww]asser|[Ff]ließ|[Ll]och|[Bb]ecken)$", name):
+        return "am " + dative
+    return f"({name})"
+
+
+def place_name(pos, waters):
+    """Name für einen Badeplatz ohne eigenen Namen, nach dem nächsten Gewässer."""
+    hits = []
+    lat, lon = pos
+    for kind, name, lines, area, box in waters:
+        if not (box["minlat"] - 0.005 < lat < box["maxlat"] + 0.005
+                and box["minlon"] - 0.005 < lon < box["maxlon"] + 0.005):
+            continue
+        d = shore_distance(pos, lines, area)
+        limit, extra = WATER_KINDS[kind]
+        if d <= limit:
+            hits.append((d + extra, name or ("Nordsee" if lon < 9.4 else "Ostsee")))
+    return f"Badeplatz {water_phrase(min(hits)[1])}" if hits else "Badeplatz ohne Namen"
 
 
 def load_stations():
@@ -137,6 +203,7 @@ def load_sites():
     official = len(sites)
     grid = Grid((s["pts"][0], s) for s in sites)
     merged = 0
+    waters = load_waters()
     for e in json.loads((RAW / "osm_badeplaetze.json").read_text())["elements"]:
         tags = e["tags"]
         if tags.get("access") in ("private", "no", "customers", "members"):
@@ -148,7 +215,7 @@ def load_sites():
             hit[1]["pts"].append(pos)   # weiterer Zugangspunkt derselben Badestelle
             merged += 1
             continue
-        sites.append({"id": f'osm/{e["type"]}/{e["id"]}', "name": tags.get("name", "Badeplatz ohne Namen"),
+        sites.append({"id": f'osm/{e["type"]}/{e["id"]}', "name": tags.get("name") or place_name(pos, waters),
                       "off": False, "land": "", "pts": [pos]})
     print(f"{official} amtliche, {len(sites) - official} zusätzliche OSM-Badestellen ({merged} zusammengeführt)")
     return sites

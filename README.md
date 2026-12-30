@@ -28,12 +28,25 @@ Lokal fehlt die Version, dann hat das Netz immer Vorrang.
 |---|---|---|
 | `ladesaeulen.csv` | [Ladesäulenregister der Bundesnetzagentur](https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/start.html) (CSV) | siehe Quelle |
 | `badegewaesser.gml` | [Badegewässer-DE, Bundesanstalt für Gewässerkunde](https://geoportal.bafg.de/inspire/download/AM/bathingWaters/datasetfeed.xml) (GML) | CC BY 4.0 |
-| `osm_badeplaetze.json` | OpenStreetMap über Overpass, Abfrage unten | ODbL |
+| `osm_badeplaetze.json` | OpenStreetMap über Overpass, erste Abfrage unten | ODbL |
+| `osm_gewaesser.json` | OpenStreetMap über Overpass, zweite Abfrage unten | ODbL |
 
     [out:json][timeout:150];
     area["ISO3166-1"="DE"][admin_level=2]->.a;
     nwr["leisure"="bathing_place"](area.a);
     out tags center;
+
+Benannte Gewässer und Küste rund um die Badeplätze ohne Namen:
+
+    [out:json][timeout:170];
+    area["ISO3166-1"="DE"][admin_level=2]->.a;
+    nwr["leisure"="bathing_place"][!"name"](area.a)->.b;
+    (
+      wr(around.b:300)["natural"~"^(water|bay)$"]["name"];
+      way(around.b:300)["waterway"~"^(river|stream|canal)$"]["name"];
+      way(around.b:300)["natural"="coastline"];
+    );
+    out geom;
 
 Aktualisieren: Dateien ersetzen, dann `python3 scripts/build_data.py` ausführen. Das Skript fragt den
 Routing-Dienst des FOSSGIS höchstens einmal pro Sekunde ab. Antworten liegen in `data/cache/`;
@@ -45,6 +58,7 @@ den Ordner löschen, wenn auch die Wege neu berechnet werden sollen.
 - Badestellen sind die nach EU-Badegewässerrichtlinie gemeldeten Stellen sowie Objekte mit
   `leisure=bathing_place` in OpenStreetMap. Private und nur für Gäste zugängliche entfallen.
 - Ein OSM-Badeplatz bis 150 m neben einer amtlichen Stelle gilt als weiterer Zugang zu ihr.
+- Badeplätze ohne Namen in OpenStreetMap heißen nach einem nahen Gewässer, z. B. „Badeplatz an der Müritz“.
 - Der Fußweg ist die OSRM-Route plus die Luftlinie von beiden Punkten bis zum nächsten Weg.
 
 ## Grenzen
