@@ -164,7 +164,7 @@ map.on("popupclose", () => {
 });
 
 const byDistance = () => $("sort").value === "me" && me;
-const farAway = (m) => `Badestelle ${m < 10000 ? nf.format(m / 1000) : nf.format(Math.round(m / 1000))} km Luftlinie von dir`;
+const farAway = (m) => `${m < 10000 ? nf.format(m / 1000) : nf.format(Math.round(m / 1000))} km Luftlinie von dir`;
 
 /** Legt je Station die Badestelle für die Liste fest (die am schnellsten erreichbare oder die nächste zu mir) und sortiert. */
 function sortVisible() {
