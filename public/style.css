@@ -52,6 +52,10 @@ dialog p { margin: 0; }
 .actions button { padding: 9px 14px; border: 1px solid var(--lake); border-radius: 6px; background: #fff; font: inherit; font-weight: 600; color: var(--lake); cursor: pointer; }
 .actions .primary { background: var(--lake); color: #fff; }
 
+#update { position: fixed; z-index: 2; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); padding: 10px 10px 10px 16px; border-radius: 10px; background: var(--lake-dark); color: #fff; box-shadow: 0 4px 20px #0006; }
+#update button { padding: 8px 12px; border: 0; border-radius: 6px; background: none; font: inherit; color: #fff; white-space: nowrap; cursor: pointer; }
+#update .primary { background: #fff; font-weight: 600; color: var(--lake-dark); }
+
 main { position: relative; min-width: 0; isolation: isolate; }
 #map { position: absolute; inset: 0; background: #dfe9ea; font: inherit; }
 #full, #locate, .legend { position: absolute; z-index: 1000; background: #fff; border-radius: 6px; box-shadow: 0 1px 5px #0004; }
@@ -86,6 +90,7 @@ main { position: relative; min-width: 0; isolation: isolate; }
 .leaflet-popup-content .nav:hover { background: var(--tint); }
 .leaflet-popup-content .nav svg { width: 13px; height: 13px; fill: currentColor; }
 
+@media (min-width: 761px) { #update { left: calc(50% + 190px); max-width: calc(100vw - 404px); } }    /* mittig über der Karte */
 @media (max-width: 760px) {
   html, body { height: auto; }
   body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 52dvh auto; }

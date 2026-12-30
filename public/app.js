@@ -328,6 +328,26 @@ $("installYes").addEventListener("click", () => {
   e?.prompt();
 });
 
+/** Meldet, wenn ein neuer Service Worker übernommen hat; die offene Seite läuft bis zum Neuladen mit dem alten Stand. */
+function watchUpdates() {
+  const sw = navigator.serviceWorker;
+  if (!sw) return;
+  let known = !!sw.controller;    // beim allerersten Besuch übernimmt er auch, das ist aber kein Update
+  sw.addEventListener("controllerchange", () => {
+    if (known) $("update").hidden = false;
+    known = true;
+  });
+  // Eine App, die nur aus dem Hintergrund zurückkommt, sucht sonst nicht nach Updates.
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible") return;
+    const reg = await sw.getRegistration();
+    reg?.update().catch(() => {});    // offline klappt das nicht
+  });
+  $("updateYes").addEventListener("click", () => location.reload());
+  $("updateNo").addEventListener("click", () => { $("update").hidden = true; });
+}
+watchUpdates();
+
 async function start() {
   try {
     const res = await fetch("data.json");
