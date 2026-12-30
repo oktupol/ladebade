@@ -18,7 +18,8 @@ Danach laufen Liste, Filter und Suche auch ohne Netz. Kartenkacheln sind offline
 Ausschnitte da, die schon einmal geöffnet waren (die letzten rund 600 Kacheln).
 
 `public/sw.js` speichert alle Dateien aus seiner Liste `FILES`; neue Dateien dort eintragen. Beim Veröffentlichen
-schreibt der Workflow die Commit-ID als Version hinein, und die App lädt beim nächsten Öffnen alles neu.
+schreibt der Workflow die Commit-ID als Version hinein, und die App lädt beim nächsten Öffnen
+(oder bei der Rückkehr aus dem Hintergrund) alles neu. Danach zeigt sie den Hinweis „Neue Version verfügbar“; sichtbar wird der neue Stand mit „Neu laden“ oder beim übernächsten Öffnen.
 Lokal fehlt die Version, dann hat das Netz immer Vorrang.
 
 ## Daten
