@@ -164,10 +164,14 @@ map.on("popupclose", () => {
 });
 
 const byDistance = () => $("sort").value === "me" && me;
-const farAway = (m) => `${m < 10000 ? nf.format(m / 1000) : nf.format(Math.round(m / 1000))} km Luftlinie von dir`;
+const farAway = (m) => `Badestelle ${m < 10000 ? nf.format(m / 1000) : nf.format(Math.round(m / 1000))} km Luftlinie von dir`;
 
+/** Legt je Station die Badestelle für die Liste fest (die am schnellsten erreichbare oder die nächste zu mir) und sortiert. */
 function sortVisible() {
-  visible.sort(byDistance() ? (a, b) => a.s.dist - b.s.dist : (a, b) => a.near[0][1] - b.near[0][1]);
+  const dist = ([i]) => data.sites[i].dist;
+  const mine = byDistance();
+  for (const m of visible) m.lead = mine ? m.near.reduce((a, b) => (dist(b) < dist(a) ? b : a)) : m.near[0];
+  visible.sort((a, b) => (mine && dist(a.lead) - dist(b.lead)) || a.lead[1] - b.lead[1]);
 }
 
 function renderList() {
@@ -177,20 +181,20 @@ function renderList() {
   const all = inView.length === visible.length;
   $("count").textContent = `${plural(visible.length, "Standort", "Standorte")}${all ? "" : `, ${nf.format(inView.length)} im Kartenausschnitt`}`;
   const items = inView.slice(0, LIST_LIMIT).map((m) => {
-    const { s, units, near } = m;
-    const site = data.sites[near[0][0]];
+    const { s, units, lead } = m;
+    const site = data.sites[lead[0]];
     const kw = Math.max(...units.map((u) => u.kw));
     const points = units.reduce((sum, u) => sum + u.n, 0);
     const b = el("button", { type: "button", station: s, onclick: () => select(m) },
-      el("strong", { textContent: site.name }), el("span", { className: "m", textContent: metres(near[0][1]) }),
+      el("strong", { textContent: site.name }), el("span", { className: "m", textContent: metres(lead[1]) }),
       el("small", { textContent: `${s.adr}, ${s.plz} ${s.ort}` }),
       el("small", { textContent: `${plural(points, "Ladepunkt", "Ladepunkte")}, bis ${nf.format(kw)} kW` }),
-      me && el("small", { textContent: farAway(s.dist) }));
+      me && el("small", { textContent: farAway(site.dist) }));
     b.setAttribute("aria-current", String(s === selected));
     return el("li", {}, b);
   });
   if (inView.length > LIST_LIMIT) {
-    items.push(el("li", { className: "note", textContent: `Die ${LIST_LIMIT} ${byDistance() ? "nächsten Stationen" : "kürzesten Fußwege"} werden gezeigt. Zoome in die Karte, um weitere zu sehen.` }));
+    items.push(el("li", { className: "note", textContent: `${byDistance() ? "Die ersten" : "Die"} ${LIST_LIMIT} ${byDistance() ? "Stationen an den nächsten Badestellen" : "kürzesten Fußwege"} werden gezeigt. Zoome in die Karte, um weitere zu sehen.` }));
   } else if (!inView.length) {
     items.push(el("li", { className: "note", textContent: visible.length
       ? "Hier gibt es keine passende Station. Verschiebe die Karte oder zoome heraus."
@@ -267,11 +271,11 @@ function initControls() {
     $("locate").textContent = "Mein Standort";
     me?.remove();
     me = L.circleMarker(e.latlng, { radius: 8, color: "#fff", weight: 3, fillColor: "#d43c2f", fillOpacity: 1 }).bindTooltip("Dein Standort").addTo(map);
-    for (const s of data.stations) s.dist = map.distance(e.latlng, [s.lat, s.lon]);
+    for (const s of data.sites) s.dist = map.distance(e.latlng, [s.lat, s.lon]);
     $("sort").value = "me";
     sortVisible();
     renderList();
-    // Mindestens die drei nächsten Stationen zeigen, auch wenn sie weiter weg liegen.
+    // Mindestens die ersten drei Stationen der Liste zeigen, auch wenn sie weiter weg liegen.
     map.fitBounds([e.latlng, ...visible.slice(0, 3).map(({ s }) => [s.lat, s.lon])], { padding: [40, 40], maxZoom: 11 });
   });
   map.on("locationerror", () => { $("locate").textContent = "Standort nicht verfügbar"; if (!me) $("sort").value = "walk"; });
